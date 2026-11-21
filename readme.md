@@ -2,6 +2,8 @@
 
 # Static
 
+[![Open in Hanzo](https://hanzo.app/badges/open-in-hanzo.svg)](https://hanzo.app/dev/open?repo=github.com/hanzoai/static&ref=main&action=open) [![Edit with Hanzo](https://hanzo.app/badges/edit-with-hanzo.svg)](https://hanzo.app/dev/open?repo=github.com/hanzoai/static&ref=main&action=edit) [![Deploy with Hanzo](https://hanzo.app/badges/deploy-with-hanzo.svg)](https://hanzo.app/dev/open?repo=github.com/hanzoai/static&ref=main&action=deploy)
+
 Static file server middleware for [Hanzo Ingress](https://github.com/hanzoai/ingress) (Traefik v3).
 
 Serves static files, SPAs, directory listings, and custom error pages directly from the ingress layer — no backend required.
