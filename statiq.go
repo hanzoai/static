@@ -197,11 +197,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	servedPath := upath
 
 	f, err := h.root.Open(upath)
-	// Clean-URL fallback: an extensionless miss serves its ".html" sibling in
-	// place (no redirect — the clean URL is canonical). This is the static-export
-	// contract every exporter (Next, Astro, …) and host (Pages) shares:
-	// /docs/flags is stored as docs/flags.html.
-	if err != nil && os.IsNotExist(err) && !strings.HasSuffix(upath, "/") && path.Ext(upath) == "" {
+	// Clean-URL fallback: a missing route serves its ".html" sibling in place (no
+	// redirect — the clean URL is canonical). This is the static-export contract
+	// every exporter (Next, Astro, …) and host (Pages) shares: /docs/flags is
+	// stored as docs/flags.html. A route is anything that is not an asset
+	// (isAsset): a dot in a page's name — /models/google/gemini-2.5-pro — is a
+	// name, and path.Ext alone read ".5-pro" as a type and 404'd the page.
+	if err != nil && os.IsNotExist(err) && !strings.HasSuffix(upath, "/") && !isAsset(upath) {
 		if hf, herr := h.root.Open(upath + ".html"); herr == nil {
 			f, err = hf, nil
 			servedPath = upath + ".html"

@@ -650,3 +650,55 @@ func TestExplicitCacheControlOverridesTheDocumentDefault(t *testing.T) {
 		t.Errorf("Cache-Control = %q, want max-age=60 — an explicit policy must beat the default", got)
 	}
 }
+
+// A dot in a page's name is a name. /models/google/gemini-2.5-pro is stored as
+// models/google/gemini-2.5-pro.html by the hanzo.ai export, and reading ".5-pro"
+// as a file's extension answered 404 for every such page (217 of them). A real
+// asset that is missing is still a 404, never a document.
+func TestCleanURLWithDotInName(t *testing.T) {
+	t.Parallel()
+
+	tempDir, err := os.MkdirTemp("", "static-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(tempDir)
+	dir := filepath.Join(tempDir, "models", "google")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	const page = "<html><body>gemini</body></html>"
+	if err := os.WriteFile(filepath.Join(dir, "gemini-2.5-pro.html"), []byte(page), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := static.CreateConfig()
+	cfg.Root = tempDir
+	handler, err := static.New(context.Background(), next(t), cfg, "static")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		path string
+		code int
+		body string
+	}{
+		{"/models/google/gemini-2.5-pro", http.StatusOK, page},
+		{"/models/google/gemini-2.5-pro.html", http.StatusOK, page},
+		{"/models/google/gemini-2.5-pro.js", http.StatusNotFound, ""},
+	} {
+		rec := httptest.NewRecorder()
+		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://localhost"+tc.path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		handler.ServeHTTP(rec, req)
+		if rec.Code != tc.code {
+			t.Errorf("%s: status %d, want %d", tc.path, rec.Code, tc.code)
+		}
+		if tc.body != "" && rec.Body.String() != tc.body {
+			t.Errorf("%s: body %q, want the page", tc.path, rec.Body.String())
+		}
+	}
+}
