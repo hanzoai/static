@@ -488,7 +488,6 @@ func TestDirectoryDoesNotShadowHTMLSibling(t *testing.T) {
 	}
 }
 
-
 // A DIRECTORY REQUEST OVER S3 MUST FIND ITS INDEX.
 //
 // S3 has no directories, so `Open("/app/")` cannot return one — and the S3
@@ -552,6 +551,7 @@ func TestS3BareDirectoryPathResolves(t *testing.T) {
 		}
 	}
 }
+
 // A document must not outlive its deploy.
 //
 // The default used to be a blanket max-age=86400, which put an HTML entry point
