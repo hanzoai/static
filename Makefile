@@ -1,14 +1,20 @@
-.PHONY: lint test vendor clean
+.PHONY: build vet test lint yaegi_test vendor clean
 
 export GO111MODULE=on
 
-default: lint test
+default: build vet test
+
+build:
+	CGO_ENABLED=0 go build -ldflags="-s -w" -o static ./cmd/static
+
+vet:
+	CGO_ENABLED=0 go vet ./...
+
+test:
+	CGO_ENABLED=0 go test -v -cover ./...
 
 lint:
 	golangci-lint run
-
-test:
-	go test -v -cover ./...
 
 yaegi_test:
 	yaegi test -v .
@@ -17,4 +23,4 @@ vendor:
 	go mod vendor
 
 clean:
-	rm -rf ./vendor
+	rm -rf ./static ./vendor

@@ -5,7 +5,7 @@ Static file server for Hanzo Ingress (Traefik v3) and standalone SPA runtime.
 ## Two uses
 
 1. **Yaegi plugin** embedded in `hanzoai/ingress` (`statiq.go`) — serves files at the edge.
-2. **Standalone binary** (`cmd/static`, FROM scratch image) — base image for SPAs. Serves `/public` and templates `/public/config.json` from `SPA_*` env vars on startup.
+2. **Standalone binary** (`cmd/static`, `FROM scratch` image) — base image for SPAs. Serves `/public` when present (containers) or `.` locally (override with `-root` / `STATIC_ROOT`), and templates `config.json` from `SPA_*` env vars on startup.
 
 ## Runtime config (standalone binary)
 
@@ -52,5 +52,7 @@ script never loads.
 ## Tests
 
 ```bash
-go test ./cmd/static
+make build
+make vet
+make test
 ```

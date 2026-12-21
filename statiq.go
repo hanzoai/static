@@ -282,8 +282,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// SUCCEEDS on that directory, so the extensionless ".html" fallback above
 		// never runs (it is gated on IsNotExist), and without this the page is
 		// unreachable at every spelling: /skills redirects to /skills/, which then
-		// serves the 404 page. That is a WORSE answer than the nginx it replaces,
-		// which at least served /skills via try_files $uri.html.
+		// serves the 404 page. That is worse than a standard static server's
+		// try_files $uri.html fallback.
 		sibling := strings.TrimSuffix(upath, "/") + ".html"
 		if sf, serr := h.root.Open(sibling); serr == nil {
 			sf.Close()
