@@ -50,6 +50,18 @@ func envOr(key, fallback string) string {
 	return fallback
 }
 
+// defaultRoot prefers STATIC_ROOT when set, then /public when it already exists
+// (container image layout), and falls back to "." for zero-flag local runs.
+func defaultRoot() string {
+	if v := os.Getenv("STATIC_ROOT"); v != "" {
+		return v
+	}
+	if info, err := os.Stat("/public"); err == nil && info.IsDir() {
+		return "/public"
+	}
+	return "."
+}
+
 // writeRuntimeConfig templates /public/config.json from SPA_* env vars at
 // startup. Every SPA_KEY=value env var becomes config.<camelCase(KEY)>=value.
 // Numeric-looking values become JSON numbers, "true"/"false" booleans. If no
@@ -148,7 +160,7 @@ func parseValue(v string) any {
 
 func main() {
 	port := flag.Int("port", 3000, "listen port")
-	root := flag.String("root", "/public", "root directory (local filesystem)")
+	root := flag.String("root", defaultRoot(), "root directory (local filesystem)")
 	spa := flag.Bool("spa", false, "SPA mode (serve index.html for 404s)")
 	page404 := flag.String("404", "", "custom 404 page, relative to root (e.g. 404.html)")
 

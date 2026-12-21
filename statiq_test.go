@@ -444,8 +444,8 @@ func TestCleanURLHTMLFallback(t *testing.T) {
 // extensionless ".html" fallback (gated on IsNotExist) never runs. Without the
 // sibling check in the directory branch the page is unreachable at EVERY
 // spelling: /skills redirects to /skills/, which then serves the 404 page.
-// That is worse than the nginx this server replaces, which served /skills via
-// `try_files $uri.html`. Both spellings must serve the page.
+// A directory must not shadow an adjacent .html page; both spellings must serve
+// the page.
 func TestDirectoryDoesNotShadowHTMLSibling(t *testing.T) {
 	tempDir, err := os.MkdirTemp("", "sibling")
 	if err != nil {

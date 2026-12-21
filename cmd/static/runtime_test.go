@@ -114,3 +114,20 @@ func TestWriteRuntimeConfigNoEnv(t *testing.T) {
 		t.Errorf("placeholder should be untouched when no SPA_* vars set\ngot: %s\nwant: %s", raw, original)
 	}
 }
+
+func TestDefaultRoot(t *testing.T) {
+	t.Setenv("STATIC_ROOT", "/tmp/custom-static-root")
+	if got := defaultRoot(); got != "/tmp/custom-static-root" {
+		t.Fatalf("defaultRoot() with STATIC_ROOT = %q, want /tmp/custom-static-root", got)
+	}
+
+	t.Setenv("STATIC_ROOT", "")
+	got := defaultRoot()
+	if info, err := os.Stat("/public"); err == nil && info.IsDir() {
+		if got != "/public" {
+			t.Fatalf("defaultRoot() with /public present = %q, want /public", got)
+		}
+	} else if got != "." {
+		t.Fatalf("defaultRoot() without /public = %q, want .", got)
+	}
+}
