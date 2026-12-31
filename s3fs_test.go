@@ -203,14 +203,15 @@ func TestParseS3ZAPEndpoint_PurePQOnly(t *testing.T) {
 		raw  string
 		want string
 	}{
+		{"zap://s3.zt", "s3.zt:9999"},
 		{"zap://s3.zt:18901", "s3.zt:18901"},
-		{"zap://s3.zt", "s3.zt:18901"},
 		{"zap://s3-ha.hanzo.svc:18901", "s3-ha.hanzo.svc:18901"},
-		{"zap://s3-archive.zt", "s3-archive.zt:18911"},
-		{"s3-http.zt:9005", "s3.zt:18901"},
-		{"s3-ha.hanzo.svc:9005", "s3-ha.hanzo.svc:18901"},
-		{"s3.hanzo.svc:9000", "s3.hanzo.svc:18901"},
-		{"s3.hanzo.svc", "s3.hanzo.svc:18901"},
+		{"zap://s3-archive.zt", "s3-archive.zt:9999"},
+		{"zap://s3-archive.zt:18911", "s3-archive.zt:18911"},
+		{"s3-http.zt:9005", "s3.zt:9999"},
+		{"s3-ha.hanzo.svc:9005", "s3-ha.hanzo.svc:9999"},
+		{"s3.hanzo.svc:9000", "s3.hanzo.svc:9999"},
+		{"s3.hanzo.svc", "s3.hanzo.svc:9999"},
 		{"zap+pq://s3-ha.hanzo.svc:18901", "s3-ha.hanzo.svc:18901"},
 		{"zap+purepq://127.0.0.1:45678", "127.0.0.1:45678"},
 		{"zap+native+pq://s3.zt:18901", "s3.zt:18901"},

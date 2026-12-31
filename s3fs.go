@@ -26,13 +26,12 @@ import (
 const (
 	maxObjectSize           = 50 << 20 // 50 MB
 	maxZAPFrameSize         = 64 << 20 // 64 MiB
-	defaultZAPS3Port        = "18901"
-	defaultZAPS3ArchivePort = "18911"
-	defaultZAPS3ServerName  = "hanzo-pq-zap.internal"
-	zapDialTimeout          = 15 * time.Second
-	zapRPCTimeout           = 10 * time.Second
+	defaultZAPPort         = "9999"
+	defaultZAPS3ServerName = "hanzo-pq-zap.internal"
+	zapDialTimeout         = 15 * time.Second
+	zapRPCTimeout          = 10 * time.Second
 
-	// ZAP wire framing constants matching zap-proto.io/go and hanzo.ai/s3 (:18901).
+	// ZAP wire framing constants matching zap-proto.io/go and hanzo.ai/s3 (:9999).
 	zapHeaderSize        = 16
 	zapVersion1   uint16 = 1
 	zapVersion2   uint16 = 2
@@ -61,13 +60,13 @@ var defaultPQTLSPaths = []string{
 }
 
 // ErrPurePQRequired indicates a rejected non-Pure-PQ or HTTP S3 endpoint/cert.
-var ErrPurePQRequired = errors.New("static s3: pure-PQ mTLS 1.3 ZAP (:18901) required")
+var ErrPurePQRequired = errors.New("static s3: pure-PQ mTLS 1.3 ZAP (:9999) required")
 
-// S3Config holds Pure-PQ ZAP (:18901) S3 backend configuration.
+// S3Config holds Pure-PQ ZAP (:9999) S3 backend configuration.
 type S3Config struct {
 	// IndexFiles tried for a directory request; defaults to index.html/index.htm.
 	IndexFiles []string `json:"indexFiles,omitempty"`
-	Endpoint   string   `json:"endpoint,omitempty"`  // Pure-PQ ZAP endpoint (e.g. zap://s3.zt:18901)
+	Endpoint   string   `json:"endpoint,omitempty"`  // Pure-PQ ZAP endpoint (e.g. zap://s3.zt)
 	Bucket     string   `json:"bucket,omitempty"`    // Bucket name
 	Region     string   `json:"region,omitempty"`    // Region (kept for config compatibility)
 	AccessKey  string   `json:"accessKey,omitempty"` // Access key ID
@@ -77,7 +76,7 @@ type S3Config struct {
 }
 
 // S3FS implements http.FileSystem backed by Hanzo S3 over Pure-PQ mTLS 1.3 ZAP
-// (:18901) with zero HTTP fallback.
+// (:9999) with zero HTTP fallback.
 type S3FS struct {
 	addr    string
 	tlsCfg  *tls.Config
@@ -95,7 +94,7 @@ type S3FS struct {
 }
 
 // NewS3FS creates an http.FileSystem backed exclusively by Hanzo S3 Pure-PQ
-// mTLS 1.3 ZAP (:18901). Explicit HTTP/HTTPS/plaintext endpoints fail closed.
+// mTLS 1.3 ZAP (:9999). Explicit HTTP/HTTPS/plaintext endpoints fail closed.
 func NewS3FS(_ context.Context, cfg S3Config) (*S3FS, error) {
 	addr, err := parseS3ZAPEndpoint(cfg.Endpoint)
 	if err != nil {
@@ -122,11 +121,12 @@ func NewS3FS(_ context.Context, cfg S3Config) (*S3FS, error) {
 }
 
 // parseS3ZAPEndpoint normalizes an S3 endpoint exclusively to Pure-PQ ZAP
-// (:18901 / :18911). Canonical zap:// and cutover aliases (zap+pq://,
-// zap+purepq://, zap+native+pq://, zap+native://) all dial Pure-PQ mTLS 1.3
-// (ML-KEM-1024 + ML-DSA-65) fail-closed. Explicit HTTP/HTTPS and non-Pure-PQ
-// schemes are rejected fail-closed, and legacy HTTP ports (:9000, :9005)
-// rewrite to :18901.
+// (defaulting port-less endpoints and legacy HTTP ports :9000/:9005 to :9999,
+// while preserving explicit ports such as :18901/:18911 verbatim). Canonical
+// zap:// and cutover aliases (zap+pq://, zap+purepq://, zap+native+pq://,
+// zap+native://) all dial Pure-PQ mTLS 1.3 (ML-KEM-1024 + ML-DSA-65)
+// fail-closed. Explicit HTTP/HTTPS and non-Pure-PQ schemes are rejected
+// fail-closed.
 func parseS3ZAPEndpoint(raw string) (string, error) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
@@ -144,7 +144,7 @@ func parseS3ZAPEndpoint(raw string) (string, error) {
 		strings.HasPrefix(lower, "zap-http://"),
 		strings.HasPrefix(lower, "zap+http://"),
 		strings.HasPrefix(lower, "zaphttp://"):
-		return "", fmt.Errorf("%w: endpoint %q forbidden; use zap://<host>:18901", ErrPurePQRequired, s)
+		return "", fmt.Errorf("%w: endpoint %q forbidden; use zap://<host>", ErrPurePQRequired, s)
 	case strings.HasPrefix(lower, "zap://"):
 		s = strings.TrimRight(s[len("zap://"):], "/")
 	case strings.HasPrefix(lower, "zap+purepq://"):
@@ -157,7 +157,7 @@ func parseS3ZAPEndpoint(raw string) (string, error) {
 		s = strings.TrimRight(s[len("zap+native://"):], "/")
 	default:
 		if strings.Contains(s, "://") {
-			return "", fmt.Errorf("%w: endpoint %q forbidden; use zap://<host>:18901", ErrPurePQRequired, s)
+			return "", fmt.Errorf("%w: endpoint %q forbidden; use zap://<host>", ErrPurePQRequired, s)
 		}
 		s = strings.TrimRight(s, "/")
 	}
@@ -173,14 +173,9 @@ func parseS3ZAPEndpoint(raw string) (string, error) {
 	lowerHost := strings.ToLower(strings.TrimSuffix(host, "."))
 	if lowerHost == "s3-http.zt" || lowerHost == "s3-ha.zt" {
 		host = "s3.zt"
-		lowerHost = "s3.zt"
-	}
-	defaultPort := defaultZAPS3Port
-	if lowerHost == "s3-archive" || strings.HasPrefix(lowerHost, "s3-archive.") {
-		defaultPort = defaultZAPS3ArchivePort
 	}
 	if port == "" || port == "9000" || port == "9005" {
-		port = defaultPort
+		port = defaultZAPPort
 	}
 	return net.JoinHostPort(host, port), nil
 }
@@ -464,7 +459,7 @@ func (s *S3FS) callGetObject(ctx context.Context, key string) ([]byte, int64, ti
 	return nil, 0, time.Time{}, errors.New("s3 zap: connection closed")
 }
 
-// object fetches one key over Pure-PQ ZAP (:18901), or reports it absent.
+// object fetches one key over Pure-PQ ZAP (:9999), or reports it absent.
 func (s *S3FS) object(key string) (http.File, error) {
 	name := "/" + key
 
