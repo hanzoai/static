@@ -164,8 +164,10 @@ func main() {
 	spa := flag.Bool("spa", false, "SPA mode (serve index.html for 404s)")
 	page404 := flag.String("404", "", "custom 404 page, relative to root (e.g. 404.html)")
 
-	// S3 backend flags (override local filesystem when S3_BUCKET is set)
-	s3Endpoint := flag.String("s3-endpoint", envOr("S3_ENDPOINT", ""), "S3 endpoint URL")
+	// S3 backend flags (override local filesystem when S3_BUCKET is set;
+	// dials Hanzo S3 exclusively over Pure-PQ mTLS 1.3 ZAP :18901).
+	defaultS3EP := envOr("S3_ZAP_ENDPOINT", envOr("S3_ZAP_ADDR", envOr("S3_ENDPOINT", "")))
+	s3Endpoint := flag.String("s3-endpoint", defaultS3EP, "S3 Pure-PQ ZAP endpoint (e.g. zap+pq://s3-ha.hanzo.svc:18901)")
 	s3Bucket := flag.String("s3-bucket", envOr("S3_BUCKET", ""), "S3 bucket name")
 	s3Region := flag.String("s3-region", envOr("S3_REGION", "us-east-1"), "S3 region")
 	s3Prefix := flag.String("s3-prefix", envOr("S3_PREFIX", ""), "S3 key prefix")
@@ -203,7 +205,6 @@ func main() {
 			AccessKey: os.Getenv("AWS_ACCESS_KEY_ID"),
 			SecretKey: os.Getenv("AWS_SECRET_ACCESS_KEY"),
 			Prefix:    *s3Prefix,
-			UseSSL:    os.Getenv("S3_USE_SSL") == "true",
 		}
 	}
 
