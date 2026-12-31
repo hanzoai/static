@@ -67,7 +67,7 @@ var ErrPurePQRequired = errors.New("static s3: pure-PQ mTLS 1.3 ZAP (:18901) req
 type S3Config struct {
 	// IndexFiles tried for a directory request; defaults to index.html/index.htm.
 	IndexFiles []string `json:"indexFiles,omitempty"`
-	Endpoint   string   `json:"endpoint,omitempty"`  // Pure-PQ ZAP endpoint (e.g. zap+pq://s3-ha.hanzo.svc:18901)
+	Endpoint   string   `json:"endpoint,omitempty"`  // Pure-PQ ZAP endpoint (e.g. zap://s3.zt:18901)
 	Bucket     string   `json:"bucket,omitempty"`    // Bucket name
 	Region     string   `json:"region,omitempty"`    // Region (kept for config compatibility)
 	AccessKey  string   `json:"accessKey,omitempty"` // Access key ID
@@ -122,8 +122,11 @@ func NewS3FS(_ context.Context, cfg S3Config) (*S3FS, error) {
 }
 
 // parseS3ZAPEndpoint normalizes an S3 endpoint exclusively to Pure-PQ ZAP
-// (:18901 / :18911). Explicit HTTP/HTTPS/plaintext schemes are rejected
-// fail-closed, and legacy HTTP ports (:9000, :9005) rewrite to :18901.
+// (:18901 / :18911). Canonical zap:// and cutover aliases (zap+pq://,
+// zap+purepq://, zap+native+pq://, zap+native://) all dial Pure-PQ mTLS 1.3
+// (ML-KEM-1024 + ML-DSA-65) fail-closed. Explicit HTTP/HTTPS and non-Pure-PQ
+// schemes are rejected fail-closed, and legacy HTTP ports (:9000, :9005)
+// rewrite to :18901.
 func parseS3ZAPEndpoint(raw string) (string, error) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
@@ -135,14 +138,27 @@ func parseS3ZAPEndpoint(raw string) (string, error) {
 		strings.HasPrefix(lower, "https://"),
 		strings.HasPrefix(lower, "zt+http://"),
 		strings.HasPrefix(lower, "zt+https://"),
-		strings.HasPrefix(lower, "zap://"),
-		strings.HasPrefix(lower, "zap+tls://"):
-		return "", fmt.Errorf("%w: endpoint %q forbidden; use zap+pq://<host>:18901", ErrPurePQRequired, s)
+		strings.HasPrefix(lower, "http+zt://"),
+		strings.HasPrefix(lower, "https+zt://"),
+		strings.HasPrefix(lower, "zap+tls://"),
+		strings.HasPrefix(lower, "zap-http://"),
+		strings.HasPrefix(lower, "zap+http://"),
+		strings.HasPrefix(lower, "zaphttp://"):
+		return "", fmt.Errorf("%w: endpoint %q forbidden; use zap://<host>:18901", ErrPurePQRequired, s)
+	case strings.HasPrefix(lower, "zap://"):
+		s = strings.TrimRight(s[len("zap://"):], "/")
 	case strings.HasPrefix(lower, "zap+purepq://"):
 		s = strings.TrimRight(s[len("zap+purepq://"):], "/")
 	case strings.HasPrefix(lower, "zap+pq://"):
 		s = strings.TrimRight(s[len("zap+pq://"):], "/")
+	case strings.HasPrefix(lower, "zap+native+pq://"):
+		s = strings.TrimRight(s[len("zap+native+pq://"):], "/")
+	case strings.HasPrefix(lower, "zap+native://"):
+		s = strings.TrimRight(s[len("zap+native://"):], "/")
 	default:
+		if strings.Contains(s, "://") {
+			return "", fmt.Errorf("%w: endpoint %q forbidden; use zap://<host>:18901", ErrPurePQRequired, s)
+		}
 		s = strings.TrimRight(s, "/")
 	}
 

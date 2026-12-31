@@ -203,12 +203,18 @@ func TestParseS3ZAPEndpoint_PurePQOnly(t *testing.T) {
 		raw  string
 		want string
 	}{
+		{"zap://s3.zt:18901", "s3.zt:18901"},
+		{"zap://s3.zt", "s3.zt:18901"},
+		{"zap://s3-ha.hanzo.svc:18901", "s3-ha.hanzo.svc:18901"},
+		{"zap://s3-archive.zt", "s3-archive.zt:18911"},
 		{"s3-http.zt:9005", "s3.zt:18901"},
 		{"s3-ha.hanzo.svc:9005", "s3-ha.hanzo.svc:18901"},
 		{"s3.hanzo.svc:9000", "s3.hanzo.svc:18901"},
 		{"s3.hanzo.svc", "s3.hanzo.svc:18901"},
 		{"zap+pq://s3-ha.hanzo.svc:18901", "s3-ha.hanzo.svc:18901"},
 		{"zap+purepq://127.0.0.1:45678", "127.0.0.1:45678"},
+		{"zap+native+pq://s3.zt:18901", "s3.zt:18901"},
+		{"zap+native://s3.zt:18901", "s3.zt:18901"},
 	}
 	for _, tc := range valid {
 		got, err := parseS3ZAPEndpoint(tc.raw)
@@ -217,7 +223,16 @@ func TestParseS3ZAPEndpoint_PurePQOnly(t *testing.T) {
 		}
 	}
 
-	for _, bad := range []string{"http://s3-ha:9005", "https://s3-ha:9005", "zap://s3-ha:18901", "zap+tls://s3-ha:18901"} {
+	for _, bad := range []string{
+		"http://s3-ha:9005",
+		"https://s3-ha:9005",
+		"zt+http://s3.zt",
+		"zt+https://s3.zt",
+		"http+zt://s3.zt",
+		"https+zt://s3.zt",
+		"zap+tls://s3-ha:18901",
+		"zap-http://s3-ha:18901",
+	} {
 		if _, err := parseS3ZAPEndpoint(bad); !errors.Is(err, ErrPurePQRequired) {
 			t.Errorf("parseS3ZAPEndpoint(%q) err = %v, want ErrPurePQRequired", bad, err)
 		}
@@ -236,34 +251,36 @@ func TestS3FSOverPurePQZAP(t *testing.T) {
 	t.Setenv("S3_ZAP_TLS_KEY", cliKey)
 	t.Setenv("S3_ZAP_TLS_SERVER_NAME", "hanzo-pq-zap.internal")
 
-	fsys, err := NewS3FS(context.Background(), S3Config{
-		Endpoint:  "zap+pq://" + addr,
-		Bucket:    "hanzo-sites",
-		Prefix:    "docs",
-		AccessKey: "ak",
-		SecretKey: "sk",
-	})
-	if err != nil {
-		t.Fatalf("NewS3FS: %v", err)
-	}
-
-	for path, want := range map[string]string{
-		"/":              "<h1>docs</h1>",
-		"/auth/callback": "<h1>cb</h1>",
-		"/app.js":        "console.log(1)",
-	} {
-		f, err := fsys.Open(path)
+	for _, scheme := range []string{"zap://", "zap+pq://", "zap+native+pq://"} {
+		fsys, err := NewS3FS(context.Background(), S3Config{
+			Endpoint:  scheme + addr,
+			Bucket:    "hanzo-sites",
+			Prefix:    "docs",
+			AccessKey: "ak",
+			SecretKey: "sk",
+		})
 		if err != nil {
-			t.Fatalf("Open(%q): %v", path, err)
+			t.Fatalf("NewS3FS(%s): %v", scheme, err)
 		}
-		got, err := io.ReadAll(f)
-		_ = f.Close()
-		if err != nil || string(got) != want {
-			t.Fatalf("Open(%q) = (%q, %v), want %q", path, got, err, want)
-		}
-	}
 
-	if _, err := fsys.Open("/does-not-exist"); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("Open(/does-not-exist) err = %v, want os.ErrNotExist", err)
+		for path, want := range map[string]string{
+			"/":              "<h1>docs</h1>",
+			"/auth/callback": "<h1>cb</h1>",
+			"/app.js":        "console.log(1)",
+		} {
+			f, err := fsys.Open(path)
+			if err != nil {
+				t.Fatalf("Open(%s, %q): %v", scheme, path, err)
+			}
+			got, err := io.ReadAll(f)
+			_ = f.Close()
+			if err != nil || string(got) != want {
+				t.Fatalf("Open(%s, %q) = (%q, %v), want %q", scheme, path, got, err, want)
+			}
+		}
+
+		if _, err := fsys.Open("/does-not-exist"); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("Open(%s, /does-not-exist) err = %v, want os.ErrNotExist", scheme, err)
+		}
 	}
 }
